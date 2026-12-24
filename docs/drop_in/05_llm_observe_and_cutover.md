@@ -75,7 +75,7 @@ To run the complete three-wave simulation from the repository root, execute:
 python examples/drop_in/llm_cutover_dropin.py
 ```
 
-One run on the shared 4-vCPU Intel Xeon VM from the [README honest limits](../../README.md#honest-limits) printed:
+One run on the shared 4-vCPU Intel Xeon VM described in [Measured limits and evidence](../limits.md#latency) printed:
 
 ```text
 === System 1: Instinct — LLM Observe -> Online RLS -> Local Cutover Demo ===

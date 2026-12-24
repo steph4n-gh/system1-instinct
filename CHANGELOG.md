@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- Shorten the README to the Quickstart, teaching paths, public results, and a short limits list. Hosts, latency tables, skill file sizes, replay details, the sample evaluation report, and the showcase transcript move to [`docs/limits.md`](docs/limits.md).
+- State the FDA replay result as `66.7%` (`48/72`) with `95.8%` joint precision, the figure this revision reproduces, and record the earlier `65.3%` (`47/72`) pass in `docs/limits.md`. The README previously gave both.
+- Document that `compile_callable()` and the vectorized `decide_batch` path do not cover every skill, and that threads sharing one engine do not add throughput.
+
 ## 1.3.1 - 2026-12-24
 
 **System 1: Instinct (`1.3.1`)** - Keeps `decide()` latency flat as an online-taught skill with more than 8 options accumulates lessons, and bounds the lessons such a skill stores.
