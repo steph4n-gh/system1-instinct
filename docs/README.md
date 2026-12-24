@@ -1,6 +1,6 @@
 # System 1: Instinct documentation
 
-Current package version: **1.3.0** (`Development Status :: 5 - Production/Stable`).
+Current package version: **1.3.1** (`Development Status :: 5 - Production/Stable`).
 
 **System 1: Instinct** is a local decision runtime. It is not an LLM, and it ships no pretrained weights by default. Each skill defines a `DecisionSchema` (`ChoiceField`, `BooleanField`, `MultiChoiceField`, and `ScoreField`). A skill runs from option descriptions or fits weights from labeled examples, updates online via `adapt_zero_shot` and `BoundedReviewFallback`, and serializes to a `.s1m` artifact. Latency and file size depend on the host and the vocabulary; see the [README honest limits](../README.md#honest-limits).
 

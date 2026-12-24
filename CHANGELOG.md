@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 - 2026-12-24
+
+**System 1: Instinct (`1.3.1`)** - Keeps `decide()` latency flat as an online-taught skill with more than 8 options accumulates lessons, and bounds the lessons such a skill stores.
 
 ### Performance
 
