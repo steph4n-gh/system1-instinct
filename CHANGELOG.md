@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Performance
+
+- **Online shot centroids are cached between lessons**:
+  - On `ChoiceField` heads with more than 8 options that are taught online with the default `DeterministicSemanticProjector`, `decide()` rebuilt the per-class shot centroids from every stored shot on each call, so latency grew with the number of lessons. The centroids are now computed once and reused until a shot is added or dropped, or the head's state is restored or reloaded. Decisions are bit-identical to 1.3.0 while every class holds at most 64 shots.
+
+### Behavior changes
+
+- **Online shots are capped at 64 per class**:
+  - The same heads stored one prompt vector and one concept vector per lesson with no limit, so memory, `.s1m` size, and `learn()` time grew without bound. Each class now keeps its newest 64 of each (`system1.core.model.MAX_ONLINE_SHOTS_PER_CLASS`), the limit the per-class exemplar bank on heads with 8 or fewer options already uses.
+  - A class that has received more than 64 lessons scores against the centroid of its newest 64, so probabilities and abstentions on such a skill can differ from 1.3.0. A `.s1m` file saved with more than 64 shots in a class loads unchanged, and that class is trimmed when it next receives a lesson.
+
 ## 1.3.0 - 2026-11-18
 
 **System 1: Instinct (`1.3.0`)** - Adds soft-label distillation, compiled decision callables, an opt-in `.s1m` v3 format, a wire-compatible decision gateway, cost-aware calibration, explanations, active example selection, an opt-in guard shield, and a multi-tenant skill fleet. Tightens input validation across skill loading, online learning, receipts, and HTTP servers.
