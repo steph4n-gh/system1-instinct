@@ -655,6 +655,9 @@ def _pack_f64_scalar(val: Any) -> Optional[bytes]:
 
 
 _MAX_STRIDED_CLONE_SPAN_BYTES = 64 * 1024 * 1024
+# Online shots kept per class on heads with more than 8 options. The oldest is dropped first,
+# matching the 64-row limit of the per-class exemplar bank.
+MAX_ONLINE_SHOTS_PER_CLASS = 64
 
 
 def _2d_matmul_layout_sig(a: np.ndarray) -> Optional[Tuple[int, int, int]]:
@@ -1921,6 +1924,7 @@ class DecisionFieldHead:
         self._initial_weights: Optional[np.ndarray] = None
         self._online_shots_p: Optional[List[List[np.ndarray]]] = None
         self._online_shots_c: Optional[List[List[np.ndarray]]] = None
+        self._shot_centroid_cache: Optional[Tuple[Any, ...]] = None
         self._exemplar_vectors_raw: Optional[np.ndarray] = None
         self._exemplar_vectors_bank_ids: Tuple[int, ...] = ()
         self._exemplar_vectors_layout: Optional[Tuple[int, int, int, bool]] = None
@@ -2228,6 +2232,7 @@ class DecisionFieldHead:
             self._exemplar_mean = None
             self._online_shots_p = None
             self._online_shots_c = None
+            self._shot_centroid_cache = None
             self._exemplar_vectors_raw = None
             self._exemplar_vectors_bank_ids = ()
             self._exemplar_vectors_layout = None
@@ -2513,6 +2518,7 @@ class DecisionFieldHead:
             self._shots_c_raw = None
             self._shots_c_row_ids = ()
             self._shots_c_layout = None
+        self._shot_centroid_cache = None
         self._online_shots_are_pseudo = online_shots_are_pseudo
         self._exemplar_projector = DeterministicSemanticProjector(dimension=self.dimension)
 
@@ -2611,6 +2617,7 @@ class DecisionFieldHead:
         self._exemplar_vectors_layout = snap["_exemplar_vectors_layout"]
         self._online_shots_p = snap["_online_shots_p"]
         self._online_shots_c = snap["_online_shots_c"]
+        self._shot_centroid_cache = None
         self._shots_p_raw = snap["_shots_p_raw"]
         self._shots_p_row_ids = snap["_shots_p_row_ids"]
         self._shots_p_layout = snap["_shots_p_layout"]
@@ -2852,6 +2859,7 @@ class DecisionFieldHead:
             ):
                 self._online_shots_p = shots_p
                 self._online_shots_c = shots_c
+                self._shot_centroid_cache = None
                 self._shots_p_raw = None
                 self._shots_p_row_ids = ()
                 self._shots_c_raw = None
@@ -3282,9 +3290,12 @@ class DecisionFieldHead:
                                 self._online_shots_p = [[] for _ in range(K)]
                                 self._online_shots_c = [[] for _ in range(K)]
                                 self._online_shots_are_pseudo = False
+                            self._shot_centroid_cache = None
                             xp_u = _center_and_normalize_f32_safe(x[:D])
                             if xp_u is not None:
-                                self._online_shots_p[target_k].append(xp_u)
+                                grp_p = self._online_shots_p[target_k]
+                                grp_p.append(xp_u)
+                                del grp_p[:-MAX_ONLINE_SHOTS_PER_CLASS]
                                 self._shots_p_raw = None
                                 self._shots_p_row_ids = ()
                             if (ce_arr is not None or prompt is not None) and self._exemplar_projector is not None:
@@ -3295,7 +3306,9 @@ class DecisionFieldHead:
                                 )
                                 xc_u = _center_and_normalize_f32_safe(xc)
                                 if xc_u is not None:
-                                    self._online_shots_c[target_k].append(xc_u)
+                                    grp_c = self._online_shots_c[target_k]
+                                    grp_c.append(xc_u)
+                                    del grp_c[:-MAX_ONLINE_SHOTS_PER_CLASS]
                                     self._shots_c_raw = None
                                     self._shots_c_row_ids = ()
 
@@ -3402,6 +3415,56 @@ class DecisionFieldHead:
 
         raise TypeError(f"Unknown field type: {self.field_def}")
 
+    def _shot_centroid_matrices(self) -> Optional[Tuple[np.ndarray, np.ndarray, int]]:
+        """Per-class centroids of the online shots and the shot count, or None without shots.
+
+        The matrices depend only on the stored shots, so they are computed once and
+        reused until a shot is added, dropped, or the lists are replaced.
+        """
+        shots_p = self._online_shots_p
+        if shots_p is None:
+            return None
+        shots_c = self._online_shots_c
+        K_cls = self.weights.shape[0]
+        D_dim = self.dimension
+        lens_p = tuple(map(len, shots_p))
+        lens_c = tuple(map(len, shots_c)) if shots_c is not None else None
+        cached = self._shot_centroid_cache
+        if (
+            cached is not None
+            and cached[0] is shots_p
+            and cached[1] == lens_p
+            and cached[2] is shots_c
+            and cached[3] == lens_c
+            and cached[4] == (K_cls, D_dim)
+        ):
+            return cached[5]
+
+        all_p = [v for k in range(K_cls) for v in shots_p[k]]
+        all_c = [v for k in range(K_cls) for v in shots_c[k]] if shots_c is not None else []
+        result: Optional[Tuple[np.ndarray, np.ndarray, int]] = None
+        if all_p:
+            mu_p = np.mean(all_p, axis=0)
+            mu_c = np.mean(all_c, axis=0) if all_c else np.zeros(D_dim, dtype=np.float32)
+            W_shot_p = np.zeros((K_cls, D_dim), dtype=np.float32)
+            W_shot_c = np.zeros((K_cls, D_dim), dtype=np.float32)
+            for k in range(K_cls):
+                if shots_p[k]:
+                    cp = np.mean(shots_p[k], axis=0) - mu_p
+                    np_n = float(np.linalg.norm(cp))
+                    if np_n > 1e-12:
+                        W_shot_p[k] = (cp / np_n).astype(np.float32)
+                if shots_c is not None and shots_c[k]:
+                    cc = np.mean(shots_c[k], axis=0) - mu_c
+                    nc_n = float(np.linalg.norm(cc))
+                    if nc_n > 1e-12:
+                        W_shot_c[k] = (cc / nc_n).astype(np.float32)
+            W_shot_p.setflags(write=False)
+            W_shot_c.setflags(write=False)
+            result = (W_shot_p, W_shot_c, len(all_p))
+        self._shot_centroid_cache = (shots_p, lens_p, shots_c, lens_c, (K_cls, D_dim), result)
+        return result
+
     def compute_logits(
         self,
         embedding: np.ndarray,
@@ -3482,32 +3545,11 @@ class DecisionFieldHead:
                     )
                     base_logits = (0.20 * w0_logits + 0.40 * cons_logits + 0.60 * max_ex).astype(np.float32)
                     if self._online_shots_p is not None and self.weights.shape[0] > 8:
-                        K_cls = self.weights.shape[0]
-                        D_dim = self.dimension
-                        all_p = [v for k in range(K_cls) for v in self._online_shots_p[k]]
-                        all_c = (
-                            [v for k in range(K_cls) for v in self._online_shots_c[k]]
-                            if self._online_shots_c is not None
-                            else []
-                        )
-                        if all_p:
-                            mu_p = np.mean(all_p, axis=0)
-                            mu_c = np.mean(all_c, axis=0) if all_c else np.zeros(D_dim, dtype=np.float32)
-                            W_shot_p = np.zeros((K_cls, D_dim), dtype=np.float32)
-                            W_shot_c = np.zeros((K_cls, D_dim), dtype=np.float32)
-                            for k in range(K_cls):
-                                if self._online_shots_p[k]:
-                                    cp = np.mean(self._online_shots_p[k], axis=0) - mu_p
-                                    np_n = float(np.linalg.norm(cp))
-                                    if np_n > 1e-12:
-                                        W_shot_p[k] = (cp / np_n).astype(np.float32)
-                                if self._online_shots_c is not None and self._online_shots_c[k]:
-                                    cc = np.mean(self._online_shots_c[k], axis=0) - mu_c
-                                    nc_n = float(np.linalg.norm(cc))
-                                    if nc_n > 1e-12:
-                                        W_shot_c[k] = (cc / nc_n).astype(np.float32)
+                        shot_state = self._shot_centroid_matrices()
+                        if shot_state is not None:
+                            W_shot_p, W_shot_c, n_shots = shot_state
                             shot_logits = 0.55 * (emb @ W_shot_p.T) + 0.45 * (c_emb @ W_shot_c.T)
-                            avg_shots = float(len(all_p)) / float(max(1, K_cls))
+                            avg_shots = float(n_shots) / float(max(1, self.weights.shape[0]))
                             alpha = min(0.65, 0.28 * avg_shots / (1.0 + 0.25 * avg_shots))
                             base_logits = ((1.0 - alpha) * base_logits + alpha * shot_logits).astype(np.float32)
                     logits = base_logits
