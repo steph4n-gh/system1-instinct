@@ -1,10 +1,10 @@
 # System 1: Instinct — teaching bounded decisions for local reuse
 
-**steph4n-gh · System 1: Instinct 1.3.0 · 18 November 2026**
+**steph4n-gh · System 1: Instinct 1.3.1 · 24 December 2026**
 Maintainer-authored technical whitepaper; not a peer-reviewed publication.
 [Source repository](https://github.com/steph4n-gh/system1-instinct)
 
-This document describes **System 1: Instinct 1.3.0** (see the [6-category benchmark gauntlet report](../../benchmarks/quality/instinct_gauntlet_report.md) and [drop-in & adaptation report](../../benchmarks/quality/drop_in_and_adaptation_report.md)). Measurements retain
+This document describes **System 1: Instinct 1.3.1** (see the [6-category benchmark gauntlet report](../../benchmarks/quality/instinct_gauntlet_report.md) and [drop-in & adaptation report](../../benchmarks/quality/drop_in_and_adaptation_report.md)). Measurements retain
 the original source revisions and evidence linked in each experiment; this
 release includes the 6-category benchmark gauntlet and neural baseline comparisons alongside historical results.
 
@@ -414,5 +414,5 @@ authored checks. The [evidence index](../../benchmarks/quality/README.md) and
 results, reproduction commands and each scope.
 
 Suggested citation: steph4n-gh (2026), *System 1: Instinct — teaching bounded decisions for
-local reuse*, version 1.3.0. Cite the source revision and linked evidence when
+local reuse*, version 1.3.1. Cite the source revision and linked evidence when
 quoting measurements; earlier unsupported benchmark tables have been withdrawn.

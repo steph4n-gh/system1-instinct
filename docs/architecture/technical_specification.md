@@ -1,6 +1,6 @@
 # System 1: Instinct architecture and implementation
 
-Implementation reference for **System 1: Instinct 1.3.0**, reviewed 18 November 2026.
+Implementation reference for **System 1: Instinct 1.3.1**. Reviewed 18 November 2026 for 1.3.0; 1.3.1 changes only the online shot centroid cache and the 64-shot limit per class described in the [changelog](../../CHANGELOG.md).
 See the [6-category benchmark gauntlet report](../../benchmarks/quality/instinct_gauntlet_report.md),
 [drop-in guides](../drop_in/README.md) and
 [changelog](../../CHANGELOG.md) for version boundaries.
