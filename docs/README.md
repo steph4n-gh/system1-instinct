@@ -33,6 +33,7 @@ The index in [`docs/drop_in/README.md`](drop_in/README.md) covers drop-in integr
 | [Application integrations](integrations.md) | Reference for LangChain, MCP (in-process guard, stdio proxy, and Streamable HTTP server), FastAPI, ASGI, and gRPC adapters |
 | [Add an explicit tool policy](guides/policy_guard.md) | How to configure `SystemOneGuard`, `PolicyEngine`, Ed25519 receipts, and `ActionLedger` |
 | [Deployment boundaries](deployment.md) | Security boundaries, `.s1m` loader limits, and production checklists |
+| [Measured limits and evidence](limits.md) | What the package does not do, latency by host, skill file sizes, replay scripts, and a sample evaluation report |
 | [Observability](observability/README.md) | Prometheus metrics and OpenTelemetry tracing |
 | [Example catalog](../examples/README.md) | Index of runnable scripts and interactive labs |
 
